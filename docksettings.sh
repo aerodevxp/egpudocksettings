@@ -1058,7 +1058,7 @@ elif [ "$FILE_STATE" != "$HARDWARE_STATE" ] && [ "$FILE_STATE" != "unknown" ]; t
     warn "=== STATE MISMATCH ==="
     warn "  Hardware: $HARDWARE_STATE / State file: $FILE_STATE — forcing re-sync."
     FORCE_APPLY=1
-    GPU_OVERRIDE="$HARDWARE_STATE"
+    [ -z "$GPU_OVERRIDE" ] && GPU_OVERRIDE="$HARDWARE_STATE"
 fi
 
 crawl_and_register
