@@ -5,6 +5,11 @@ DockSettings is a shell script intended to be used by handheld users with an ext
 *I highly recommend disabling Vulkan shader pre-caching on Steam, as the script does not handle these yet.* You can disable them under the Steam Download Settings (in Desktop Mode). Shaders will have to compile once per GPU in-game since there will be no cache downloaded for Steam's servers, but at least, the cache won't redownload and recompile every time you switch GPUs. A proper Steam shader cache handler is something I'm planning to implement in the future.
 
 ## Linux/SteamOS
+Install - Installs to `~/.docksettings`
+```
+curl -fsSL https://raw.githubusercontent.com/aerodevxp/egpudocksettings/main/install.sh | sudo bash
+```
+
 ```
 Usage: ./docksettings.sh [options]
 
