@@ -47,8 +47,44 @@ echo ""
 # ============================================================
 if [ -d "$TARGET/.git" ]; then
     info "Existing checkout found, updating..."
-    if ! sudo -u "$USER_NAME" git -C "$TARGET" pull --ff-only; then
-        warn "Pull failed (local edits?). Continuing with the working tree as-is."
+
+    DIRTY=0
+    sudo -u "$USER_NAME" git -C "$TARGET" diff --quiet || DIRTY=1
+    sudo -u "$USER_NAME" git -C "$TARGET" diff --cached --quiet || DIRTY=1
+
+    if [ "$DIRTY" = 1 ]; then
+        warn "Local modifications detected — stashing for the update."
+        sudo -u "$USER_NAME" git -C "$TARGET" stash push -u -m "install.sh $(date +%s)" || {
+            error "Stash failed; aborting rather than pulling over your edits."
+            exit 1
+        }
+        STASHED=1
+    else
+        STASHED=0
+    fi
+
+    if ! sudo -u "$USER_NAME" git -c pull.rebase=false -C "$TARGET" pull --no-edit; then
+        error "Pull failed."
+        if [ "$STASHED" = 1 ]; then
+            warn "Your edits are safe in: git -C $TARGET stash list"
+        fi
+        exit 1
+    fi
+
+    if [ "$STASHED" = 1 ]; then
+        if sudo -u "$USER_NAME" git -C "$TARGET" stash pop; then
+            info "Local edits re-applied."
+        else
+            warn "Stash did not apply cleanly — upstream changed the same lines."
+            sudo -u "$USER_NAME" git -C "$TARGET" checkout -- .
+            for f in docksettings_db.csv cachesettings_db.csv; do
+                if sudo -u "$USER_NAME" git -C "$TARGET" checkout 'stash@{0}' -- "$f" 2>/dev/null; then
+                    info "Kept your $f from the stash."
+                fi
+            done
+            warn "Upstream version of docksettings.sh kept (your local copy is in the stash)."
+            warn "Review with: git -C $TARGET stash show -p"
+        fi
     fi
 elif [ -d "$TARGET" ] && [ -n "$(ls -A "$TARGET" 2>/dev/null)" ]; then
     warn "$TARGET exists and is not a git checkout. Leaving contents alone."
@@ -56,12 +92,6 @@ else
     info "Cloning..."
     sudo -u "$USER_NAME" git clone "$REPO" "$TARGET" || { error "Clone failed"; exit 1; }
 fi
-
-[ -f "$SCRIPT" ] || { error "$SCRIPT not found after fetch"; exit 1; }
-
-chmod 755 "$SCRIPT"
-chown -R "$USER_NAME":"$USER_NAME" "$TARGET"
-
 # ============================================================
 # Profile tree
 # ============================================================
